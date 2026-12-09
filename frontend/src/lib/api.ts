@@ -54,6 +54,7 @@ export const api = {
   }) => request<{ message: string; user: Customer }>("/auth/signup", { method: "POST", body: JSON.stringify(body) }),
   login: (body: { email: string; password: string }) =>
     request<{ token: string; user: Customer }>("/auth/login", { method: "POST", body: JSON.stringify(body) }),
+  me: (token: string) => request<Customer>("/auth/me", {}, token),
   placeOrder: (token: string, items: { product_id: string; quantity: number }[]) =>
     request<Order>("/orders", { method: "POST", body: JSON.stringify({ items }) }, token),
   adminLogin: (email: string, password: string) =>

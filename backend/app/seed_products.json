@@ -22,7 +22,7 @@
     "category": "Appetizers",
     "stock": 32,
     "image": "https://yprtlulgvefoskejasvt.supabase.co/storage/v1/object/public/cleartwo-products/products/mozzarella-sticks.webp",
-    "featured": false,
+    "featured": true,
     "active": true
   },
   {

@@ -55,10 +55,12 @@ export default function AdminPage() {
   if (!adminToken) {
     return (
       <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5">
-        <Link href="/" className="font-serif text-3xl">
-          ClearTwo
+        <Link href="/" className="text-3xl font-black uppercase">
+          <span className="text-ink">Gig </span>
+          <span className="text-pine">Food </span>
+          <span className="text-ink">Service</span>
         </Link>
-        <h1 className="mt-6 font-serif text-4xl">Admin</h1>
+        <h1 className="mt-6 text-4xl font-black uppercase">Admin</h1>
         <p className="mt-2 text-sm text-muted">Sign in to manage the catalog and customer approvals.</p>
         <form onSubmit={signIn} className="mt-6">
           <label className="block text-sm">
@@ -176,7 +178,7 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <div>
-            <p className="font-serif text-2xl">ClearTwo admin</p>
+            <p className="text-2xl font-black uppercase">Gig Food Service admin</p>
             <p className="text-xs text-muted">
               {products.length} products · {pending} waiting for approval
             </p>
@@ -253,7 +255,7 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
         {tab === "catalog" ? (
           <div className="mt-6 grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
             <form onSubmit={saveProduct} className="border border-line bg-card p-5">
-              <h2 className="font-serif text-2xl">{editing ? "Edit product" : "New product"}</h2>
+              <h2 className="font-black text-2xl">{editing ? "Edit product" : "New product"}</h2>
               <label className="mt-4 block text-sm">
                 Name
                 <input className={field} value={form.name} required onChange={(event) => setForm({ ...form, name: event.target.value })} />
@@ -359,7 +361,7 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
             {orders.map((order) => (
               <li key={order.id} className="py-4">
                 <div className="flex items-baseline justify-between gap-4">
-                  <p className="font-serif text-2xl">{order.number}</p>
+                  <p className="font-black text-2xl">{order.number}</p>
                   <p>{money(order.total)}</p>
                 </div>
                 <p className="mt-1 text-sm text-muted">

@@ -1,15 +1,25 @@
 export function ShopSkeleton() {
   return (
     <div>
+      <section className="flex min-h-[calc(100svh-8.5rem)] flex-col justify-center bg-ink text-white">
+        <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 py-6 lg:grid-cols-2 lg:py-8">
+          <div>
+            <div className="h-8 w-40 animate-pulse rounded bg-yellow/40" />
+            <div className="mt-4 h-24 w-56 animate-pulse rounded bg-white/15" />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="overflow-hidden rounded-xl bg-card">
+                <div className="aspect-[4/3] animate-pulse bg-line/50" />
+                <div className="h-12 border-t border-line" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
       <section className="border-b border-line bg-card">
         <div className="mx-auto max-w-6xl px-5 py-3">
           <div className="h-11 animate-pulse rounded-full bg-line/70" />
-        </div>
-      </section>
-      <section className="bg-pine text-card">
-        <div className="mx-auto max-w-6xl px-5 py-12 md:py-16">
-          <div className="h-10 w-48 animate-pulse rounded bg-card/20" />
-          <div className="mt-6 h-6 w-80 max-w-full animate-pulse rounded bg-card/15" />
         </div>
       </section>
       <section className="border-b border-line">

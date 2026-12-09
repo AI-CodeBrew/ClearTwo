@@ -12,7 +12,7 @@ from app.supabase_client import get_supabase
 BUCKET = "cleartwo"
 _lock = threading.Lock()
 
-CATALOG_VERSION = 5
+CATALOG_VERSION = 6
 SEED_PATH = Path(__file__).with_name("seed_products.json")
 
 

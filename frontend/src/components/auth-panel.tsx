@@ -5,7 +5,7 @@ import { ApiError, api } from "@/lib/api";
 import { useAuth } from "./providers";
 
 const field =
-  "mt-1.5 w-full rounded-xl border border-[#d7d0c4] bg-white px-4 py-3.5 text-[15px] text-foreground outline-none transition focus:border-pine";
+  "mt-1.5 w-full rounded-xl border border-line bg-white px-4 py-3.5 text-[15px] text-foreground outline-none transition focus:border-pine";
 const label = "block text-sm font-semibold text-foreground";
 const hint = "mt-1 text-sm text-muted";
 
@@ -98,7 +98,7 @@ export function AuthPanel({
     <div className="mx-auto w-full max-w-[440px]">
       {showTitle ? <h1 className="text-[2rem] font-bold tracking-tight text-foreground">Your account</h1> : null}
 
-      <div className={`rounded-full bg-[#ebe4d8] p-1.5 ${showTitle ? "mt-6" : ""}`}>
+      <div className={`rounded-full bg-yellow/40 p-1.5 ${showTitle ? "mt-6" : ""}`}>
         <div className="grid grid-cols-2 gap-1">
           <button
             type="button"
@@ -147,7 +147,7 @@ export function AuthPanel({
           <button
             type="button"
             className="mt-5 text-sm font-medium text-pine underline underline-offset-2"
-            onClick={() => setNotice("Ask your ClearTwo admin if you need a password reset.")}
+            onClick={() => setNotice("Ask your Gig Food Service admin if you need a password reset.")}
           >
             Forgotten your password?
           </button>

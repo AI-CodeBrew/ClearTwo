@@ -16,7 +16,15 @@ export type Customer = {
   id: string;
   email: string;
   name: string;
+  first_name?: string;
+  last_name?: string;
+  business_name?: string;
+  business_type?: string;
+  mobile?: string;
+  postcode?: string;
+  vat_number?: string;
   status: string;
+  created_at?: string;
 };
 
 export type CustomerSession = {
