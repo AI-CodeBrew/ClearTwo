@@ -7,7 +7,7 @@ Scope: **Admin side only**. Existing Catalog / Customers / Orders behaviour pres
 
 ## What you asked for
 
-Rebuild toward **GIG Whole System CRM** with Admin Control Centre first, without breaking today’s admin tools.
+Rebuild toward **GIG Waahole System CRM** with Admin Control Centre first, without breaking today’s admin tools.
 
 ## What was delivered in this pass
 
