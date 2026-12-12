@@ -2,6 +2,7 @@ import json
 import re
 import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,6 +12,8 @@ from app.supabase_client import get_supabase
 
 BUCKET = "cleartwo"
 _lock = threading.Lock()
+_io = ThreadPoolExecutor(max_workers=4)
+STORAGE_TIMEOUT_S = 12
 
 CATALOG_VERSION = 6
 SEED_PATH = Path(__file__).with_name("seed_products.json")
@@ -31,15 +34,26 @@ def _bucket():
     return get_supabase().storage.from_(BUCKET)
 
 
+def _with_timeout(fn, *, label: str):
+    future = _io.submit(fn)
+    try:
+        return future.result(timeout=STORAGE_TIMEOUT_S)
+    except FuturesTimeout as exc:
+        raise StoreError(f"Timed out talking to storage ({label})") from exc
+
+
 def _load(name: str):
     error: Exception | None = None
     for _ in range(2):
         try:
-            return json.loads(_bucket().download(name))
+            raw = _with_timeout(lambda: _bucket().download(name), label=f"download {name}")
+            return json.loads(raw)
         except StorageApiError as exc:
             if str(exc.status) == "404":
                 return None
             error = exc
+        except StoreError:
+            raise
         except Exception as exc:
             error = exc
     if error:
@@ -50,31 +64,36 @@ def _load(name: str):
 def _save(name: str, data) -> None:
     payload = json.dumps(data).encode()
     options = {"content-type": "application/json", "upsert": "true"}
-    bucket = _bucket()
-    try:
-        bucket.upload(name, payload, options)
-    except Exception:
-        bucket.update(name, payload, options)
+
+    def write():
+        bucket = _bucket()
+        try:
+            bucket.upload(name, payload, options)
+        except Exception:
+            bucket.update(name, payload, options)
+
+    _with_timeout(write, label=f"save {name}")
 
 
 def ensure_catalog() -> None:
+    # Never hold `_lock` around Supabase I/O — a hung download would freeze every request.
     client = get_supabase()
     try:
         client.storage.get_bucket(BUCKET)
     except Exception:
         client.storage.create_bucket(BUCKET, options={"public": False})
-    with _lock:
-        meta = _load("meta.json") or {}
-        if meta.get("version") != CATALOG_VERSION or _load("products.json") is None:
-            _save("products.json", SEED_PRODUCTS)
-            _save("meta.json", {"version": CATALOG_VERSION})
-        if _load("orders.json") is None:
-            _save("orders.json", [])
+    meta = _load("meta.json") or {}
+    if meta.get("version") != CATALOG_VERSION or _load("products.json") is None:
+        _save("products.json", SEED_PRODUCTS)
+        _save("meta.json", {"version": CATALOG_VERSION})
+    if _load("orders.json") is None:
+        _save("orders.json", [])
 
 
 def list_products(*, include_hidden: bool = False) -> list[dict]:
-    with _lock:
-        products = _load("products.json") or []
+    # Read without the global lock — holding the lock during Supabase I/O
+    # deadlocks the whole API when one download hangs.
+    products = _load("products.json") or []
     if include_hidden:
         return products
     return [product for product in products if product.get("active", True)]
@@ -151,8 +170,7 @@ def delete_product(product_id: str) -> bool:
 
 
 def list_orders() -> list[dict]:
-    with _lock:
-        return _load("orders.json") or []
+    return _load("orders.json") or []
 
 
 def place_order(*, user_id: str, email: str, name: str, items: list[dict]) -> dict:

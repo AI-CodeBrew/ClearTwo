@@ -15,16 +15,35 @@ export class ApiError extends Error {
 
 type Detail = { message?: string; code?: string };
 
+const DEFAULT_TIMEOUT_MS = 12_000;
+
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
+  const timeoutMs = DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (options.signal) {
+    options.signal.addEventListener("abort", () => controller.abort(), { once: true });
+  }
+
   let response: Response;
   try {
-    response = await fetch(`${API}${path}`, { ...options, headers, cache: "no-store" });
-  } catch {
+    response = await fetch(`${API}${path}`, {
+      ...options,
+      headers,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError("The store API timed out. Check the backend is running.", 0);
+    }
     throw new ApiError("The store API is not running. From the backend folder, run python script.py", 0);
+  } finally {
+    clearTimeout(timer);
   }
 
   const data = (await response.json().catch(() => ({}))) as { detail?: string | Detail };
@@ -104,6 +123,13 @@ export const api = {
     request<{ mode: string; safe: boolean; message: string; report: import("./types").AdminHealth }>(
       "/admin/crm/migrations/dry-run",
       {},
+      token,
+    ),
+  adminDemo: (token: string) => request<import("./types").CrmDemoData>("/admin/crm/demo", {}, token),
+  adminSeedDemo: (token: string, force = false) =>
+    request<{ ok: boolean; message: string; changed: string[] }>(
+      `/admin/crm/seed-demo?force=${force ? "true" : "false"}`,
+      { method: "POST" },
       token,
     ),
 };

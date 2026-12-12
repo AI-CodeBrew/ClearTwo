@@ -223,3 +223,27 @@ def crm_migration_dry_run(_: dict = Depends(require_admin)):
         "message": "No data was changed. Review samples then apply via a confirmed POST later.",
         "report": report,
     }
+
+
+@router.get("/crm/demo")
+def crm_demo(_: dict = Depends(require_admin)):
+    from app.demo_seed import get_demo
+
+    return get_demo()
+
+
+@router.post("/crm/seed-demo")
+def crm_seed_demo(force: bool = Query(default=False), admin: dict = Depends(require_admin)):
+    """Fill empty CRM fields with client-preview dummy data. Set force=true to refresh demo tables."""
+    from app.demo_seed import seed_demo_data
+
+    result = seed_demo_data(force=force)
+    crm_store.append_audit(
+        actor=_actor(admin),
+        action="demo.seed",
+        entity="crm_demo",
+        entity_id="demo",
+        after={"changed": result.get("changed"), "force": force},
+        reason="Demo data seeded for client preview",
+    )
+    return result

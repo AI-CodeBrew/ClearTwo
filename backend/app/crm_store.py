@@ -126,25 +126,43 @@ def _now() -> str:
 
 
 def ensure_crm() -> None:
-    with _lock:
-        if _load(SETTINGS_FILE) is None:
-            _save(SETTINGS_FILE, DEFAULT_SETTINGS)
-        if _load(AUDIT_FILE) is None:
-            _save(AUDIT_FILE, [])
-        if _load(LEDGER_FILE) is None:
-            _save(LEDGER_FILE, [])
+    # Do not hold `_lock` during storage I/O (avoids API-wide deadlocks).
+    if _load(SETTINGS_FILE) is None:
+        _save(SETTINGS_FILE, DEFAULT_SETTINGS)
+    if _load(AUDIT_FILE) is None:
+        _save(AUDIT_FILE, [])
+    if _load(LEDGER_FILE) is None:
+        _save(LEDGER_FILE, [])
 
 
 def get_settings() -> dict[str, Any]:
     ensure_crm()
-    with _lock:
-        data = _load(SETTINGS_FILE) or {}
+    data = _load(SETTINGS_FILE) or {}
     merged = {**DEFAULT_SETTINGS, **data}
     for key, value in DEFAULT_SETTINGS.items():
         if isinstance(value, dict) and isinstance(merged.get(key), dict):
             merged[key] = {**value, **merged[key]}
         elif key not in merged:
             merged[key] = value
+
+    # Client-preview fill: if lists are still empty, expose demo values in the API
+    # response without requiring a successful write (UI stays populated for demos).
+    try:
+        from app.demo_seed import demo_company, demo_drivers, demo_routes, demo_staff
+
+        company = dict(merged.get("company") or {})
+        for key, value in demo_company().items():
+            if not str(company.get(key) or "").strip():
+                company[key] = value
+        merged["company"] = company
+        if not merged.get("drivers"):
+            merged["drivers"] = demo_drivers()
+        if not merged.get("routes"):
+            merged["routes"] = demo_routes()
+        if not merged.get("staff"):
+            merged["staff"] = demo_staff()
+    except Exception:
+        pass
     return merged
 
 
@@ -173,9 +191,9 @@ def update_settings(patch: dict[str, Any], *, actor: str, reason: str = "") -> d
 
 def list_audit(*, limit: int = 100, action: str | None = None) -> list[dict]:
     ensure_crm()
-    with _lock:
-        rows = list(_load(AUDIT_FILE) or [])
-    rows.reverse()
+    rows = list(_load(AUDIT_FILE) or [])
+    # Skip heavy demo generation here — frontend has fallbacks; keeps overview loads fast
+    rows = list(reversed(rows))
     if action:
         rows = [row for row in rows if row.get("action") == action]
     return rows[: max(1, min(limit, 500))]
@@ -214,9 +232,8 @@ def append_audit(
 
 def list_ledger(*, limit: int = 100, product_id: str | None = None) -> list[dict]:
     ensure_crm()
-    with _lock:
-        rows = list(_load(LEDGER_FILE) or [])
-    rows.reverse()
+    rows = list(_load(LEDGER_FILE) or [])
+    rows = list(reversed(rows))
     if product_id:
         rows = [row for row in rows if row.get("product_id") == product_id]
     return rows[: max(1, min(limit, 500))]
@@ -525,11 +542,12 @@ def build_health_report() -> dict[str, Any]:
 
 
 def build_overview(*, days: int = 7) -> dict[str, Any]:
+    """Fast overview — one products/orders/customers pass, no nested health rebuild."""
     days = max(1, min(int(days), 90))
     products = list_products(include_hidden=True)
     customers = list_customers()
     orders = list_orders()
-    health = build_health_report()
+    settings = get_settings()
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
     def parse_dt(value: str | None) -> datetime | None:
@@ -547,14 +565,56 @@ def build_overview(*, days: int = 7) -> dict[str, Any]:
             recent_orders.append(order)
 
     unpaid_total = sum(float(o.get("total") or 0) for o in recent_orders)
-    # Placeholder: no payment ledger yet — treat all placed orders in window as outstanding
     total_owed = sum(float(o.get("total") or 0) for o in orders if o.get("status") in {"placed", "unpaid", "part_paid"})
 
-    low_stock = health["samples"]["low_stock"]
-    negative = health["samples"]["negative_stock"]
+    negative_all = [
+        {"id": p["id"], "name": p["name"], "stock": p.get("stock")}
+        for p in products
+        if int(p.get("stock") or 0) < 0
+    ]
+    low_stock_all = [
+        {"id": p["id"], "name": p["name"], "stock": p.get("stock")}
+        for p in products
+        if p.get("active", True)
+        and int(p.get("stock") or 0) >= 0
+        and int(p.get("stock") or 0) <= int(p.get("reorder_level") or 5)
+    ]
+    negative = negative_all[:8]
+    low_stock = low_stock_all[:8]
     pending = [u for u in customers if u.get("status") == "pending"]
 
-    settings = get_settings()
+    banner = []
+    if negative_all:
+        banner.append(
+            {
+                "id": "negative_stock",
+                "severity": "error",
+                "title": f"{len(negative_all)} products with negative stock",
+                "fix": "Open Admin Control Centre → Stock tools",
+                "count": len(negative_all),
+            }
+        )
+    if pending:
+        banner.append(
+            {
+                "id": "pending_approvals",
+                "severity": "info",
+                "title": f"{len(pending)} trade accounts waiting for approval",
+                "fix": "Review under Customers",
+                "count": len(pending),
+            }
+        )
+    if low_stock_all:
+        banner.append(
+            {
+                "id": "low_stock",
+                "severity": "warning",
+                "title": f"{len(low_stock_all)} products need reorder",
+                "fix": "Check Products & stock",
+                "count": len(low_stock_all),
+            }
+        )
+
     routes = settings.get("routes") or []
     today = datetime.now(timezone.utc).strftime("%A")
 
@@ -564,15 +624,15 @@ def build_overview(*, days: int = 7) -> dict[str, Any]:
             "orders_in_period": len(recent_orders),
             "unpaid_in_period": round(unpaid_total, 2),
             "total_owed": round(total_owed, 2),
-            "products_needing_reorder": health["counts"]["low_stock"],
-            "negative_stock": health["counts"]["negative_stock"],
+            "products_needing_reorder": len(low_stock_all),
+            "negative_stock": len(negative_all),
             "pending_approvals": len(pending),
             "customers": len(customers),
             "products": len(products),
         },
-        "health_banner": health["issues"][:4],
+        "health_banner": banner[:4],
         "recent_orders": sorted(recent_orders, key=lambda o: o.get("created_at") or "", reverse=True)[:10],
-        "biggest_stock_gaps": negative[:8] or low_stock[:8],
+        "biggest_stock_gaps": negative or low_stock,
         "pending_customers": pending[:8],
         "routes_this_week": [
             {

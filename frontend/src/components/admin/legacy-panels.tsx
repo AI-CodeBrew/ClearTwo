@@ -79,8 +79,8 @@ export function LegacyCatalogPanel({
   return (
     <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
       <form onSubmit={saveProduct} className="gig-card p-5">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gig-muted)]">Legacy catalog</p>
-        <h2 className="mt-1 text-2xl font-bold">{editing ? "Edit product" : "New product"}</h2>
+        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gig-muted)]">Catalogue</p>
+        <h2 className="mt-1 text-2xl font-bold">{editing ? "Edit product" : "Add product"}</h2>
         <label className="mt-4 block text-sm">
           Name
           <input className={field} value={form.name} required onChange={(e) => setForm({ ...form, name: e.target.value })} />

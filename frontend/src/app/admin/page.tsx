@@ -8,6 +8,7 @@ import type {
   AdminHealth,
   AdminOverview,
   AuditEntry,
+  CrmDemoData,
   CrmSettings,
   Customer,
   Order,
@@ -16,8 +17,16 @@ import type {
 } from "@/lib/types";
 import { useAuth } from "@/components/providers";
 import { ControlCentrePanel } from "@/components/admin/control-centre";
+import { FALLBACK_DEMO, FALLBACK_OVERVIEW, withDemoSettings } from "@/components/admin/demo-fallback";
+import {
+  DeliveriesDemoPanel,
+  PaymentsDemoPanel,
+  ReportsDemoPanel,
+  SuppliersDemoPanel,
+} from "@/components/admin/demo-panels";
 import { LegacyCatalogPanel, LegacyCustomersPanel, LegacyOrdersPanel } from "@/components/admin/legacy-panels";
 import { OverviewPanel } from "@/components/admin/overview-panel";
+import { SectionHeader } from "@/components/admin/section-header";
 import "@/components/admin/admin-theme.css";
 
 const adminSans = Inter({
@@ -41,20 +50,40 @@ type Section =
   | "payments"
   | "reports";
 
-const NAV: { id: Section; label: string; adminOnly?: boolean; soon?: boolean }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "orders", label: "Orders & invoices" },
-  { id: "deliveries", label: "Deliveries & routes", soon: true },
-  { id: "customers", label: "Customers" },
-  { id: "catalog", label: "Products & stock" },
-  { id: "suppliers", label: "Suppliers & purchasing", soon: true },
-  { id: "payments", label: "Payments & expenses", soon: true },
-  { id: "reports", label: "Reports", soon: true },
-  { id: "control", label: "Admin control centre", adminOnly: true },
+type NavItem = { id: Section; label: string; hint?: string };
+
+const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  {
+    title: "Today",
+    items: [{ id: "overview", label: "Overview", hint: "What needs attention" }],
+  },
+  {
+    title: "Trading",
+    items: [
+      { id: "orders", label: "Orders & invoices" },
+      { id: "customers", label: "Customers" },
+      { id: "catalog", label: "Products & stock" },
+    ],
+  },
+  {
+    title: "Operations",
+    items: [
+      { id: "deliveries", label: "Deliveries & routes" },
+      { id: "payments", label: "Payments & expenses" },
+      { id: "suppliers", label: "Suppliers & purchasing" },
+      { id: "reports", label: "Reports" },
+    ],
+  },
+  {
+    title: "Setup",
+    items: [{ id: "control", label: "Control centre", hint: "Company, routes, rules" }],
+  },
 ];
 
+const flatNav = NAV_GROUPS.flatMap((group) => group.items);
+
 const field =
-  "mt-1 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm outline-none focus:border-pine";
+  "mt-1.5 w-full rounded-xl border border-[var(--gig-border)] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[var(--gig-teal)]";
 
 export default function AdminPage() {
   const { adminToken, setAdminToken } = useAuth();
@@ -82,47 +111,53 @@ export default function AdminPage() {
   }
 
   if (!mounted) {
-    return <div className="min-h-screen bg-background" />;
+    return <div className="min-h-screen bg-[var(--gig-page,#eef1f5)]" />;
   }
 
   if (!adminToken) {
     return (
-      <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5">
-        <Link href="/" className="text-3xl font-black uppercase">
-          <span className="text-ink">Gig </span>
-          <span className="text-pine">Food </span>
-          <span className="text-ink">Service</span>
-        </Link>
-        <h1 className="mt-6 text-4xl font-black uppercase">Admin</h1>
-        <p className="mt-2 text-sm text-muted">Sign in to the GIG wholesale control portal.</p>
-        <form onSubmit={signIn} className="mt-6">
-          <label className="block text-sm">
-            Email
-            <input
-              className={field}
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="username"
-              required
-            />
-          </label>
-          <label className="mt-4 block text-sm">
-            Password
-            <input
-              className={field}
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          {error ? <p className="mt-3 text-sm text-clay">{error}</p> : null}
-          <button className="mt-5 min-h-11 bg-pine px-4 py-2.5 text-sm text-card disabled:opacity-60" disabled={busy}>
-            Sign in
-          </button>
-        </form>
+      <div className={`${adminSans.variable} ${adminDisplay.variable} gig-admin`}>
+        <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-10">
+          <div className="gig-panel overflow-hidden">
+            <div className="border-b border-[var(--gig-border)] bg-[var(--gig-sidebar)] px-6 py-6 text-white">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-200">GIG Whole System</p>
+              <h1 className="mt-2 text-2xl font-bold tracking-tight">Wholesale portal</h1>
+              <p className="mt-2 text-sm text-white/65">Sign in to manage orders, customers, stock and deliveries.</p>
+            </div>
+            <form onSubmit={signIn} className="space-y-4 px-6 py-6">
+              <label className="block text-sm font-medium">
+                Work email
+                <input
+                  className={field}
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="username"
+                  placeholder="you@company.com"
+                  required
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                Password
+                <input
+                  className={field}
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+              {error ? <p className="text-sm text-[var(--gig-danger)]">{error}</p> : null}
+              <button className="gig-btn gig-btn-primary w-full disabled:opacity-60" disabled={busy}>
+                {busy ? "Signing in…" : "Sign in to portal"}
+              </button>
+              <Link href="/" className="block text-center text-sm text-[var(--gig-muted)] hover:text-[var(--gig-ink)]">
+                ← Back to shop
+              </Link>
+            </form>
+          </div>
+        </div>
       </div>
     );
   }
@@ -145,35 +180,73 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
   const [settings, setSettings] = useState<CrmSettings | null>(null);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [ledger, setLedger] = useState<StockLedgerEntry[]>([]);
+  const [demo, setDemo] = useState<CrmDemoData | null>(null);
   const [days, setDays] = useState(7);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [seedBusy, setSeedBusy] = useState(false);
+  const [liveReady, setLiveReady] = useState(false);
 
   async function load(nextDays = days) {
     try {
-      const [nextProducts, nextUsers, nextOrders, nextOverview, nextHealth, nextSettings, nextAudit, nextLedger] =
-        await Promise.all([
-          api.adminProducts(token),
-          api.adminUsers(token),
-          api.adminOrders(token),
-          api.adminOverview(token, nextDays),
-          api.adminHealth(token),
-          api.adminCrmSettings(token),
-          api.adminAudit(token, 80),
-          api.adminStockLedger(token, 80),
-        ]);
+      const [nextOverview, nextProducts, nextUsers, nextOrders] = await Promise.all([
+        api.adminOverview(token, nextDays),
+        api.adminProducts(token),
+        api.adminUsers(token),
+        api.adminOrders(token),
+      ]);
+      setOverview(nextOverview);
       setProducts(nextProducts);
       setUsers(nextUsers);
       setOrders(nextOrders);
-      setOverview(nextOverview);
-      setHealth(nextHealth);
-      setSettings(nextSettings);
-      setAudit(nextAudit);
-      setLedger(nextLedger);
+      setLiveReady(true);
       setError("");
+
+      void Promise.all([
+        api.adminCrmSettings(token),
+        api.adminHealth(token),
+        api.adminAudit(token, 80),
+        api.adminStockLedger(token, 80),
+        api.adminDemo(token),
+      ])
+        .then(([nextSettings, nextHealth, nextAudit, nextLedger, nextDemo]) => {
+          setSettings(nextSettings);
+          setHealth(nextHealth);
+          setAudit(nextAudit);
+          setLedger(nextLedger);
+          setDemo(nextDemo);
+        })
+        .catch((err) => {
+          if (err instanceof ApiError && err.status === 401) onSignOut();
+        });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onSignOut();
       setError(err instanceof ApiError ? err.message : "Could not load admin data");
+    }
+  }
+
+  async function refreshDemo(force = false) {
+    setSeedBusy(true);
+    try {
+      await api.adminSeedDemo(token, force);
+      const [nextSettings, nextAudit, nextLedger, nextDemo, nextOverview, nextHealth] = await Promise.all([
+        api.adminCrmSettings(token),
+        api.adminAudit(token, 80),
+        api.adminStockLedger(token, 80),
+        api.adminDemo(token),
+        api.adminOverview(token, days),
+        api.adminHealth(token),
+      ]);
+      setSettings(nextSettings);
+      setAudit(nextAudit);
+      setLedger(nextLedger);
+      setDemo(nextDemo);
+      setOverview(nextOverview);
+      setHealth(nextHealth);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not refresh sample data");
+    } finally {
+      setSeedBusy(false);
     }
   }
 
@@ -194,6 +267,20 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
   }, []);
 
   const pending = users.filter((user) => user.status === "pending").length;
+  const unpaidOrders = orders.filter((order) => ["placed", "unpaid", "part_paid"].includes(order.status)).length;
+  const displaySettings = withDemoSettings(settings);
+  const displayDemo = demo ?? FALLBACK_DEMO;
+  const overviewSource = overview ?? FALLBACK_OVERVIEW;
+  const displayOverview = {
+    ...overviewSource,
+    routes_this_week:
+      overviewSource.routes_this_week?.length > 0
+        ? overviewSource.routes_this_week
+        : (displaySettings?.routes || []).map((route) => ({
+            ...route,
+            is_today: route.weekday.toLowerCase() === overviewSource.today_weekday.toLowerCase(),
+          })),
+  };
   const needle = search.trim().toLowerCase();
   const searchHits = needle
     ? {
@@ -219,6 +306,8 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
       }
     : null;
 
+  const currentLabel = flatNav.find((item) => item.id === section)?.label || "Portal";
+
   function openSection(id: Section) {
     setSection(id);
     setMobileNav(false);
@@ -227,55 +316,87 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
 
   return (
     <div className="gig-admin flex min-h-screen">
-      <aside className="hidden w-64 shrink-0 flex-col bg-[var(--gig-sidebar)] text-white lg:flex">
+      <aside className="hidden w-[17.5rem] shrink-0 flex-col bg-[var(--gig-sidebar)] text-white lg:flex">
         <div className="border-b border-white/10 px-5 py-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-200">GIG Whole System</p>
-          <p className="mt-1 text-lg font-bold">CRM Admin</p>
-          <p className="mt-1 text-xs text-white/60">
-            {products.length} products · {pending} pending
-          </p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-200/90">GIG Whole System</p>
+          <p className="mt-1 text-lg font-bold tracking-tight">Wholesale portal</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80">
+              {products.length || overviewSource.kpis.products} products
+            </span>
+            <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80">
+              {pending} pending
+            </span>
+            {!liveReady ? (
+              <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[11px] font-semibold text-amber-100">
+                Preview
+              </span>
+            ) : null}
+          </div>
         </div>
-        <nav className="flex-1 space-y-1 p-3">
-          {NAV.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => openSection(item.id)}
-              className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-semibold ${
-                section === item.id ? "bg-teal-700 text-white" : "text-white/80 hover:bg-white/10"
-              }`}
-            >
-              <span>{item.label}</span>
-              {item.soon ? <span className="text-[10px] uppercase text-white/40">Soon</span> : null}
-            </button>
+        <nav className="flex-1 overflow-y-auto px-2 pb-4 pt-1">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title}>
+              <p className="gig-nav-group">{group.title}</p>
+              <div className="space-y-0.5 px-1">
+                {group.items.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => openSection(item.id)}
+                    className={`gig-nav-item ${section === item.id ? "is-active" : ""}`}
+                  >
+                    <span>{item.label}</span>
+                    {item.id === "customers" && pending > 0 ? (
+                      <span className="rounded-full bg-amber-400/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+                        {pending}
+                      </span>
+                    ) : null}
+                    {item.id === "orders" && unpaidOrders > 0 ? (
+                      <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] font-bold">{unpaidOrders}</span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
-        <div className="space-y-2 border-t border-white/10 p-4 text-sm">
-          <Link href="/" className="block text-white/70 hover:text-white">
-            View shop
+        <div className="space-y-1 border-t border-white/10 p-4 text-sm">
+          <Link href="/" className="block rounded-lg px-2 py-2 text-white/70 hover:bg-white/5 hover:text-white">
+            View customer shop
           </Link>
-          <button type="button" onClick={onSignOut} className="text-white/70 hover:text-white">
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="block w-full rounded-lg px-2 py-2 text-left text-white/70 hover:bg-white/5 hover:text-white"
+          >
             Sign out
           </button>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-[var(--gig-border)] bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-20 border-b border-[var(--gig-border)] bg-white/90 backdrop-blur-md">
           <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
             <button
               type="button"
-              className="min-h-10 rounded-xl border border-[var(--gig-border)] px-3 text-sm font-semibold lg:hidden"
+              className="gig-btn gig-btn-secondary lg:hidden"
               onClick={() => setMobileNav((value) => !value)}
             >
               Menu
             </button>
+            <div className="hidden min-w-0 sm:block lg:max-w-[11rem]">
+              <p className="truncate text-xs font-semibold uppercase tracking-[0.12em] text-[var(--gig-muted)]">
+                Now viewing
+              </p>
+              <p className="truncate text-sm font-bold">{currentLabel}</p>
+            </div>
             <div className="relative min-w-0 flex-1">
               <input
                 id="gig-admin-search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search customers, invoices, products… (Ctrl+K)"
+                placeholder="Search customers, invoices, products… ⌘K"
                 className="w-full rounded-full border border-[var(--gig-border)] bg-[var(--gig-page)] px-4 py-2.5 text-sm outline-none focus:border-[var(--gig-teal)]"
               />
               {searchHits ? (
@@ -287,77 +408,96 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
                     <button
                       key={user.id}
                       type="button"
-                      className="block w-full px-4 py-2 text-left text-sm hover:bg-[var(--gig-page)]"
+                      className="block w-full px-4 py-2.5 text-left text-sm hover:bg-[var(--gig-page)]"
                       onClick={() => openSection("customers")}
                     >
-                      Customer · {user.name || user.email}
+                      <span className="text-[var(--gig-muted)]">Customer · </span>
+                      {user.name || user.email}
                     </button>
                   ))}
                   {searchHits.products.map((product) => (
                     <button
                       key={product.id}
                       type="button"
-                      className="block w-full px-4 py-2 text-left text-sm hover:bg-[var(--gig-page)]"
+                      className="block w-full px-4 py-2.5 text-left text-sm hover:bg-[var(--gig-page)]"
                       onClick={() => openSection("catalog")}
                     >
-                      Product · {product.name}
+                      <span className="text-[var(--gig-muted)]">Product · </span>
+                      {product.name}
                     </button>
                   ))}
                   {searchHits.orders.map((order) => (
                     <button
                       key={order.id}
                       type="button"
-                      className="block w-full px-4 py-2 text-left text-sm hover:bg-[var(--gig-page)]"
+                      className="block w-full px-4 py-2.5 text-left text-sm hover:bg-[var(--gig-page)]"
                       onClick={() => openSection("orders")}
                     >
-                      Order · {order.number}
+                      <span className="text-[var(--gig-muted)]">Order · </span>
+                      {order.number}
                     </button>
                   ))}
                 </div>
               ) : null}
             </div>
-            <button
-              type="button"
-              className="min-h-10 rounded-full bg-[var(--gig-teal)] px-4 text-sm font-semibold text-white"
-              onClick={() => openSection("orders")}
-            >
+            <button type="button" className="gig-btn gig-btn-primary" onClick={() => openSection("orders")}>
               + New order
+            </button>
+            <button type="button" className="gig-btn gig-btn-secondary hidden sm:inline-flex" onClick={() => openSection("payments")}>
+              Record payment
             </button>
             <button
               type="button"
-              className="min-h-10 rounded-full border border-[var(--gig-border)] px-4 text-sm font-semibold"
-              onClick={() => openSection("orders")}
+              disabled={seedBusy}
+              className="gig-btn gig-btn-ghost hidden md:inline-flex disabled:opacity-60"
+              onClick={() => void refreshDemo(true)}
+              title="Refresh sample operational data for walkthroughs"
             >
-              Record payment
+              {seedBusy ? "Refreshing…" : "Refresh sample data"}
             </button>
           </div>
           {mobileNav ? (
-            <div className="border-t border-[var(--gig-border)] bg-white px-3 py-2 lg:hidden">
-              <div className="grid grid-cols-2 gap-2">
-                {NAV.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => openSection(item.id)}
-                    className={`min-h-11 rounded-xl px-3 text-left text-sm font-semibold ${
-                      section === item.id ? "bg-[var(--gig-sidebar)] text-white" : "bg-[var(--gig-page)]"
-                    }`}
-                  >
-                    {item.label}
-                    {item.soon ? " *" : ""}
-                  </button>
-                ))}
-              </div>
+            <div className="border-t border-[var(--gig-border)] bg-white px-3 py-3 lg:hidden">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.title} className="mb-3">
+                  <p className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--gig-muted)]">
+                    {group.title}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {group.items.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => openSection(item.id)}
+                        className={`min-h-11 rounded-xl px-3 text-left text-sm font-semibold ${
+                          section === item.id ? "bg-[var(--gig-sidebar)] text-white" : "bg-[var(--gig-page)]"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           ) : null}
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6">
-          {error ? <p className="mb-4 text-sm text-[var(--gig-danger)]">{error}</p> : null}
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {error ? (
+            <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-[var(--gig-danger)]">
+              {error}
+            </div>
+          ) : null}
+          {!liveReady ? (
+            <div className="mb-4 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+              Showing a live-style preview while the portal finishes syncing. Numbers update automatically.
+            </div>
+          ) : null}
 
           {section === "overview" ? (
             <OverviewPanel
-              overview={overview}
+              overview={displayOverview}
               days={days}
               onDaysChange={(value) => {
                 setDays(value);
@@ -368,38 +508,46 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
           ) : null}
 
           {section === "catalog" ? (
-            <div className="space-y-4">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gig-muted)]">Products & stock</p>
-                <h2 className="mt-1 text-3xl font-bold">Catalog (existing tools)</h2>
-                <p className="mt-1 text-sm text-[var(--gig-muted)]">
-                  Same create / edit / delete flow as before. Use Admin Control Centre → Stock tools for ledger-based receives.
-                </p>
-              </div>
+            <div>
+              <SectionHeader
+                eyebrow="Trading"
+                title="Products & stock"
+                description="Add and edit catalogue lines, pack sizes and on-hand quantities. Use Control centre → Stock tools when you need a full ledger receive or waste entry."
+              />
               <LegacyCatalogPanel token={token} products={products} onRefresh={load} onError={setError} />
             </div>
           ) : null}
 
           {section === "customers" ? (
-            <div className="space-y-4">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gig-muted)]">Customers</p>
-                <h2 className="mt-1 text-3xl font-bold">Trade accounts</h2>
-                <p className="mt-1 text-sm text-[var(--gig-muted)]">Approve / reject stays here — unchanged.</p>
-              </div>
+            <div>
+              <SectionHeader
+                eyebrow="Trading"
+                title="Customers"
+                description="Approve new trade accounts and keep an eye on who can place wholesale orders."
+                actions={
+                  pending > 0 ? (
+                    <span className="gig-chip gig-chip-warn">{pending} waiting for approval</span>
+                  ) : (
+                    <span className="gig-chip gig-chip-ok">All clear</span>
+                  )
+                }
+              />
               <LegacyCustomersPanel token={token} users={users} onRefresh={load} onError={setError} />
             </div>
           ) : null}
 
           {section === "orders" ? (
-            <div className="space-y-4">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gig-muted)]">Orders & invoices</p>
-                <h2 className="mt-1 text-3xl font-bold">Orders</h2>
-                <p className="mt-1 text-sm text-[var(--gig-muted)]">
-                  Existing order list kept. Newest first. Full order-entry / payment allocation comes next.
-                </p>
-              </div>
+            <div>
+              <SectionHeader
+                eyebrow="Trading"
+                title="Orders & invoices"
+                description="Latest wholesale orders, totals and line items. Open a row to follow up on payment or delivery."
+                actions={
+                  <button type="button" className="gig-btn gig-btn-primary" onClick={() => openSection("payments")}>
+                    Take payment
+                  </button>
+                }
+              />
               <LegacyOrdersPanel orders={orders} />
             </div>
           ) : null}
@@ -408,32 +556,21 @@ function Dashboard({ token, onSignOut }: { token: string; onSignOut: () => void 
             <ControlCentrePanel
               token={token}
               health={health}
-              settings={settings}
+              settings={displaySettings}
               audit={audit}
               ledger={ledger}
               products={products}
               onRefresh={load}
               onError={setError}
+              onSeedDemo={() => void refreshDemo(true)}
+              seedBusy={seedBusy}
             />
           ) : null}
 
-          {["deliveries", "suppliers", "payments", "reports"].includes(section) ? (
-            <div className="gig-card p-8">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gig-muted)]">Coming next</p>
-              <h2 className="mt-2 text-3xl font-bold capitalize">{section.replace("-", " ")}</h2>
-              <p className="mt-3 max-w-xl text-sm text-[var(--gig-muted)]">
-                Sidebar slot reserved so the information architecture matches the GIG CRM brief. Foundations (settings,
-                audit, stock ledger, health checklist) are already live under Admin Control Centre.
-              </p>
-              <button
-                type="button"
-                className="mt-5 min-h-11 rounded-full bg-[var(--gig-teal)] px-4 text-sm font-semibold text-white"
-                onClick={() => openSection("control")}
-              >
-                Open Admin Control Centre
-              </button>
-            </div>
-          ) : null}
+          {section === "deliveries" ? <DeliveriesDemoPanel demo={displayDemo} settings={displaySettings} /> : null}
+          {section === "suppliers" ? <SuppliersDemoPanel demo={displayDemo} /> : null}
+          {section === "payments" ? <PaymentsDemoPanel demo={displayDemo} /> : null}
+          {section === "reports" ? <ReportsDemoPanel demo={displayDemo} /> : null}
         </main>
       </div>
     </div>

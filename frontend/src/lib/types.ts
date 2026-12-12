@@ -162,3 +162,59 @@ export type StockLedgerEntry = {
   reason: string;
   actor: string;
 };
+
+export type CrmDemoData = {
+  seeded_at?: string;
+  label?: string;
+  deliveries: {
+    id: string;
+    date: string;
+    route: string;
+    driver: string;
+    customer: string;
+    status: string;
+    cash_collected: number;
+    invoices: string;
+  }[];
+  suppliers: {
+    id: string;
+    name: string;
+    contact: string;
+    phone: string;
+    balance: number;
+    last_order: string;
+    status: string;
+  }[];
+  purchase_orders: {
+    id: string;
+    supplier: string;
+    date: string;
+    lines: number;
+    total_cost: number;
+    margin: string;
+    status: string;
+  }[];
+  payments: {
+    id: string;
+    date: string;
+    customer: string;
+    method: string;
+    amount: number;
+    allocated_to: string;
+  }[];
+  expenses: {
+    id: string;
+    date: string;
+    type: string;
+    method: string;
+    total: number;
+    vat: number;
+  }[];
+  reports: {
+    sales_by_category: { label: string; value: number }[];
+    aged_debt: { bucket: string; amount: number }[];
+    vat_summary: { vat_sales: number; non_vat_sales: number; vat_collected: number };
+    driver_cash: { driver: string; collected: number }[];
+    low_stock: { name: string; stock: number; reorder: number }[];
+  };
+};
