@@ -75,6 +75,37 @@ export const api = {
   deleteProduct: (token: string, id: string) =>
     request<{ ok: boolean }>(`/admin/products/${id}`, { method: "DELETE" }, token),
   adminOrders: (token: string) => request<Order[]>("/admin/orders", {}, token),
+  adminOverview: (token: string, days = 7) =>
+    request<import("./types").AdminOverview>(`/admin/crm/overview?days=${days}`, {}, token),
+  adminHealth: (token: string) => request<import("./types").AdminHealth>("/admin/crm/health", {}, token),
+  adminCrmSettings: (token: string) => request<import("./types").CrmSettings>("/admin/crm/settings", {}, token),
+  adminCrmSettingsUpdate: (token: string, body: Record<string, unknown>) =>
+    request<import("./types").CrmSettings>("/admin/crm/settings", { method: "PUT", body: JSON.stringify(body) }, token),
+  adminAudit: (token: string, limit = 100) =>
+    request<import("./types").AuditEntry[]>(`/admin/crm/audit?limit=${limit}`, {}, token),
+  adminStockLedger: (token: string, limit = 100) =>
+    request<import("./types").StockLedgerEntry[]>(`/admin/crm/stock-ledger?limit=${limit}`, {}, token),
+  adminStockAdjust: (
+    token: string,
+    body: { product_id: string; delta: number; reason: string; kind?: string },
+  ) =>
+    request<{ product: Product; ledger: import("./types").StockLedgerEntry }>(
+      "/admin/crm/stock/adjust",
+      { method: "POST", body: JSON.stringify(body) },
+      token,
+    ),
+  adminAddDriver: (token: string, body: { name: string; phone?: string; active?: boolean }) =>
+    request<import("./types").CrmDriver>("/admin/crm/drivers", { method: "POST", body: JSON.stringify(body) }, token),
+  adminAddRoute: (
+    token: string,
+    body: { name: string; weekday: string; driver_id?: string; stops?: string[]; active?: boolean },
+  ) => request<import("./types").CrmRoute>("/admin/crm/routes", { method: "POST", body: JSON.stringify(body) }, token),
+  adminMigrationDryRun: (token: string) =>
+    request<{ mode: string; safe: boolean; message: string; report: import("./types").AdminHealth }>(
+      "/admin/crm/migrations/dry-run",
+      {},
+      token,
+    ),
 };
 
 export function money(value: number) {

@@ -1,17 +1,30 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.crm_store import ensure_crm
 from app.routers import admin, auth, catalog
 from app.store import ensure_catalog
 from app.supabase_client import check_connection
 
 
+def cors_origins() -> list[str]:
+    origins = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+    extra = os.getenv("FRONTEND_ORIGINS", "")
+    origins.extend(origin.strip() for origin in extra.split(",") if origin.strip())
+    return origins
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     ensure_catalog()
+    ensure_crm()
     yield
 
 
@@ -19,7 +32,8 @@ app = FastAPI(title="ClearTwo API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=cors_origins(),
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

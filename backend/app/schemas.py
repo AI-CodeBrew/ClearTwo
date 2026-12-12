@@ -57,3 +57,39 @@ class OrderItem(BaseModel):
 
 class OrderRequest(BaseModel):
     items: list[OrderItem] = Field(min_length=1)
+
+
+class StockAdjustRequest(BaseModel):
+    product_id: str
+    delta: int = Field(ge=-100000, le=100000)
+    reason: str = Field(min_length=3, max_length=500)
+    kind: str = Field(default="adjustment", max_length=40)
+
+
+class CrmSettingsPatch(BaseModel):
+    company: dict | None = None
+    tax_codes: list | None = None
+    payment_methods: list | None = None
+    business_rules: dict | None = None
+    invoice: dict | None = None
+    roles: list | None = None
+    staff: list | None = None
+    drivers: list | None = None
+    routes: list | None = None
+    adjustment_types: list | None = None
+    setup: dict | None = None
+    reason: str = Field(default="", max_length=500)
+
+
+class DriverWrite(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    phone: str = Field(default="", max_length=40)
+    active: bool = True
+
+
+class RouteWrite(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    weekday: str = Field(min_length=3, max_length=16)
+    driver_id: str = ""
+    stops: list[str] = Field(default_factory=list)
+    active: bool = True
